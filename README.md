@@ -123,7 +123,7 @@ Baselines aparecem nos releases (`docs/09_releases/`) e são referenciados por:
 
 ---
 
-## Contatos internos (previsto - a ser definido ;-) )
+## Contatos internos (previsto - a ser definido ;-)... pensando no futuro e crescimento da equipe)
 - Tech Lead Robótica:
 - Tech Lead Plataforma/Gateway:
 - Responsável MBSE/SysML:
