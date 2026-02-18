@@ -1,0 +1,58 @@
+sequenceDiagram
+    autonumber
+
+    participant robot_api as robot_api
+    participant gen_sm as gen_sm (general state machine)
+    participant comp_mgmt as comp_mgmt
+    participant local_db as local_db
+    participant external_ui as external_ui (onboarding device)
+    participant sd_server as sd_server
+    participant cloud_db as cloud_db
+
+    rect transparent
+        Note over robot_api,local_db: Initial setup entry (services already up)
+        comp_mgmt->>local_db: Read provisioning + network profile
+        local_db-->>comp_mgmt: onboarding_completed=false, wifi_profile=none
+        comp_mgmt->>gen_sm: Inform startup context(first_turn_on=true)
+        robot_api->>gen_sm: Read current operational state
+        gen_sm-->>robot_api: FIRST_TURN_ON
+        robot_api->>comp_mgmt: Enable onboarding hotspot
+        comp_mgmt->>local_db: Store hotspot runtime metadata(SSID, passphrase, ttl)
+        comp_mgmt-->>robot_api: Hotspot active + connection info
+        robot_api->>gen_sm: Request transition(WAITING_WIFI_PROVISIONING)
+        gen_sm-->>robot_api: Transition accepted
+    end
+
+    rect transparent
+        Note over external_ui,local_db: Local onboarding through robot API over hotspot
+        external_ui->>robot_api: Discover robot + request onboarding status
+        robot_api->>gen_sm: Read current operational state
+        gen_sm-->>robot_api: WAITING_WIFI_PROVISIONING
+        robot_api-->>external_ui: Return expected setup payload + state contract
+
+        external_ui->>robot_api: Submit Wi-Fi credentials + locale/timezone seed
+        robot_api->>comp_mgmt: Validate credentials + configure WLAN client
+        comp_mgmt->>local_db: Persist Wi-Fi profile + setup draft settings
+        comp_mgmt->>comp_mgmt: Disable hotspot and connect to target Wi-Fi
+        comp_mgmt->>gen_sm: Inform event(WIFI_CONFIGURED)
+        comp_mgmt->>gen_sm: Inform event(INTERNET_REACHABLE)
+        comp_mgmt-->>robot_api: Network online + IP + DNS + NTP sync status
+
+        robot_api->>gen_sm: Request transition(ONLINE_UNCLAIMED)
+        gen_sm-->>robot_api: Transition accepted
+    end
+
+    rect transparent
+        Note over external_ui,cloud_db: First admin access through server
+        external_ui->>sd_server: Admin login + open robot onboarding
+        sd_server->>cloud_db: Validate user and role(admin)
+        cloud_db-->>sd_server: Authenticated
+
+        sd_server->>robot_api: Read robot state + capabilities
+        robot_api->>gen_sm: Read current operational state
+        gen_sm-->>robot_api: ONLINE_UNCLAIMED
+        robot_api-->>sd_server: Return general state + pending setup checklist
+
+        sd_server-->>external_ui: Grant admin session + show next steps
+        Note over external_ui,sd_server: Next diagrams will cover mapping, date/time refinement, and advanced configuration.
+    end
