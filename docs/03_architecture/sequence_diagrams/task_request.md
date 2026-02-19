@@ -1,3 +1,4 @@
+``` mermaid
 sequenceDiagram
     autonumber
 
@@ -63,3 +64,4 @@ sequenceDiagram
     else login does not match
       sds-->>eai: Login rejected
     end
+```
