@@ -1,0 +1,104 @@
+version: "1.0"
+system: "SocialDroids"
+
+nodes:
+  # Presentation
+  robot_screen:  {layer: presentation, type: ui}
+  external_ui:   {layer: presentation, type: ui}
+
+  # Cloud
+  sd_server:     {layer: cloud, type: service}
+  cloud_db:      {layer: cloud, type: db}
+  cloud_maps:    {layer: cloud, type: object_store}
+
+  # Robot (single computer)
+  systemd:       {layer: robot_supervisor, type: supervisor}
+
+  ext_access_agent: {layer: robot_bl, type: service}
+  robot_api:     {layer: robot_bl, type: service}
+  bl_orch:       {layer: robot_bl, type: module}
+  biz_sm:        {layer: robot_bl, type: state_machine}
+
+  ros2_orch:     {layer: robot_backend, type: module}
+  gen_sm:        {layer: robot_backend, type: state_machine}
+  comp_mgmt:     {layer: robot_backend, type: module}
+  observability: {layer: robot_backend, type: module}
+  local_maps:    {layer: robot_backend, type: filestore}
+  local_db:      {layer: robot_backend, type: db}
+
+  # ROS2 stack
+  map_server:        {layer: ros2, type: ros2_node}
+  nav2:              {layer: ros2, type: ros2_stack}
+  nav2_plugins:      {layer: ros2, type: plugins}
+  localization:      {layer: ros2, type: ros2_node}
+  robot_description: {layer: ros2, type: pkg}
+  sd_msgs:           {layer: ros2, type: msg_pkg}
+
+  # Bridge
+  sd_comm_serial: {layer: bridge, type: driver}
+  sllidar:        {layer: bridge, type: driver}
+
+  # Hardware
+  firmware: {layer: hardware, type: firmware}
+  robot_hw: {layer: hardware, type: hardware}
+
+edges:
+  # Presentation -> Access paths
+  - {f: robot_screen, t: robot_api, r: uses,     p: local_http, d: [commands, robot_state]}
+  - {f: external_ui,  t: sd_server,       r: uses, p: HTTPS,         d: [auth, cloud_routing]}
+  - {f: external_ui,  t: ext_access_agent, r: uses, p: local_http_ws, d: [commands, teleop, robot_state, local_setup]}
+
+  # Cloud internals
+  - {f: sd_server, t: cloud_db,   r: rw,      p: db, d: [users, access_mgmt, logs, usage]}
+  - {f: sd_server, t: cloud_maps, r: rw,      p: s3, d: [maps_backup]}
+  - {f: sd_server, t: ext_access_agent, r: proxies, p: reverse_tunnel, d: [commands, robot_state]}
+  - {f: ext_access_agent, t: sd_server, r: establishes, p: mTLS_ws, d: [outbound_tunnel, heartbeat]}
+
+  # Boot / supervision
+  - {f: systemd, t: ext_access_agent, r: supervises, p: systemd}
+  - {f: systemd, t: robot_api,     r: supervises, p: systemd}
+  - {f: systemd, t: ros2_orch,     r: supervises, p: systemd}
+  - {f: systemd, t: nav2,          r: supervises, p: systemd}
+  - {f: systemd, t: localization,  r: supervises, p: systemd}
+
+  # Robot business logic
+  - {f: ext_access_agent, t: robot_api, r: proxies, p: local, d: [commands, teleop, robot_state]}
+  - {f: robot_api, t: bl_orch,   r: calls, p: local}
+  - {f: robot_api, t: biz_sm,    r: calls, p: local}
+  - {f: biz_sm,    t: gen_sm,    r: extends, p: local}
+  - {f: robot_api, t: local_maps, r: rw,   p: file, d: [maps]}
+  - {f: robot_api, t: local_db,   r: rw,   p: db,   d: [nav_params, settings]}
+  - {f: robot_api, t: comp_mgmt,  r: calls, p: local, d: [wifi, hotspot, ap_mode_switch]}
+
+  # Orchestration
+  - {f: bl_orch,   t: ros2_orch, r: calls, p: local, d: [map_selection, goals, nav_params, robot_values]}
+
+  # Backend <-> ROS2
+  - {f: ros2_orch, t: map_server,    r: controls, p: ROS2}
+  - {f: ros2_orch, t: nav2,          r: controls, p: ROS2}
+  - {f: ros2_orch, t: localization,  r: controls, p: ROS2}
+  - {f: nav2_plugins, t: nav2,       r: plugs_into, p: ROS2}
+
+  # Computer management / state
+  - {f: comp_mgmt, t: gen_sm,    r: informs, p: local}
+  - {f: comp_mgmt, t: local_db,  r: rw,      p: db}
+  - {f: comp_mgmt, t: robot_api, r: reports, p: local}
+  - {f: comp_mgmt, t: ext_access_agent, r: reports, p: local, d: [network_mode, reachable_endpoints]}
+
+  # Observability
+  - {f: observability, t: local_db, r: writes, p: db, d: [logs, metrics, recordings]}
+
+  # Local maps usage
+  - {f: local_maps, t: map_server, r: provides, p: file}
+  - {f: local_maps, t: robot_api,  r: provides, p: file}
+
+  # Bridge / drivers
+  - {f: sd_comm_serial, t: nav2,      r: publishes, p: ROS2, d: [ecu_values]}
+  - {f: sd_comm_serial, t: ros2_orch, r: publishes, p: ROS2, d: [robot_values]}
+  - {f: sllidar,        t: localization, r: publishes, p: ROS2, d: [laser_scan]}
+  - {f: sllidar,        t: robot_hw,     r: reads,     p: hw_bus}
+
+  # Firmware / hardware
+  - {f: firmware, t: sd_comm_serial, r: exchanges, p: serial}
+  - {f: firmware, t: robot_hw,       r: controls,  p: hw_bus}
+  - {f: robot_hw, t: firmware,       r: sensors_actuators, p: hw_bus}
