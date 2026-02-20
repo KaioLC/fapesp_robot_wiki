@@ -10,8 +10,6 @@ sequenceDiagram
     participant eaa as external_aa
     participant robot_api as robot_api
     participant blom as bl_om
-    participant bssm as bs_sm
-    participant gsm as general_sm
 
     user->>eai: User login information
     eai->>sds: Authentication request
