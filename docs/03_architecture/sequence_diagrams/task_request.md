@@ -20,7 +20,8 @@ sequenceDiagram
     alt login match
       sds-->>eai: Open dashboard
       %% Verifica se o usuario tem pedidos
-      eai->>sds: Request user orders %%(eg: place in queue, no orders, etc)
+      %%(eg: place in queue, no orders, etc)
+      eai->>sds: Request user orders 
       sds->>eaa: Request user orders
       eaa->>robot_api: Request user orders
       robot_api->>blom: Request user orders
@@ -41,7 +42,7 @@ sequenceDiagram
       %% BLOM valida coordenadas
       blom->>ldb: Request all order locations
       ldb-->>blom: Order locations response
-      alt Valid coordinates response
+      alt Valid locations response
         blom->>blom: Add request to queue
         blom-->>robot_api: Request accepted 
         blom-->>robot_api: User orders 
@@ -50,8 +51,9 @@ sequenceDiagram
         eaa-->>sds: Request accepted 
         eaa-->>sds: User orders
         sds-->>eai: "Robot accepted the request"
-        sds-->>eai: User orders information %% eg: executing task and one task in queue
-      else Invalid coordinates response
+        %% eg: executing task and one task in queue
+        sds-->>eai: User orders information 
+      else Invalid locations response
         blom-->>robot_api: Request rejected
         blom-->>robot_api: User orders 
         robot_api-->>eaa: Request rejected
@@ -59,7 +61,8 @@ sequenceDiagram
         eaa-->>sds: Request rejected
         eaa-->>sds: User orders
         sds-->>eai: "Robot rejected the request"
-        sds-->>eai: User orders information %% eg: executing task and no tasks in queue
+        %% eg: executing task and no tasks in queue
+        sds-->>eai: User orders information 
       end
     else login does not match
       sds-->>eai: Login rejected
