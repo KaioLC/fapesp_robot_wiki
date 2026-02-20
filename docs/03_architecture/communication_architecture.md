@@ -1,108 +1,193 @@
 ```mermaid
 flowchart TB
 
-    subgraph L0["Communication Rules (Legend)"]
-        rule_rpc["gRPC + protobuf\nUse for synchronous request/response:\n- state transition requests\n- readiness/health queries\n- immediate snapshots\nWith deadlines + typed errors."]
-        rule_queue["Redis Streams / RabbitMQ\nUse for asynchronous durable delivery:\n- commands\n- state/telemetry events\n- offline-tolerant messages\nWith ACK + retry + idempotency."]
-    end
+%% =========================
+%% LAYER 1 — PRESENTATION
+%% =========================
+subgraph L1["Presentation Layer"]
+  direction LR
+  RobotScreen["Robot Screen Module<br/>multi-device UI"]
+  ExternalUI["External Access Interface<br/>dashboard web / mobile"]
+end
 
-    subgraph L1["Presentation Layer"]
-        external_ui["external_ui"]
-        robot_screen["robot_screen"]
-    end
+%% =========================
+%% LAYER 2 — CLOUD
+%% =========================
+subgraph L2["Cloud Layer"]
+  direction LR
+  SDServer["SocialDroids Server<br/>auth, routing, audit"]
+  CloudDB["Cloud Database<br/>robot status + outbox queue"]
+  CloudMaps["Cloud Maps Backup<br/>object storage"]
+end
 
-    subgraph L2["Cloud Layer"]
-        sd_server["sd_server"]
-        cloud_db[("cloud_db")]
-        robot_outbox[("robot_outbox queue")]
-        robot_status[("robot_status latest + history")]
-    end
+SDServer --- CloudDB
+SDServer --- CloudMaps
 
-    subgraph L3["Robot Service Layer"]
-        systemd["systemd (watchdog/restart)"]
-        ext_access_agent["ext_access_agent"]
-        robot_api["robot_api"]
-        internal_rpc["internal RPC (gRPC + protobuf)"]
-        internal_queue["internal queue (Redis Streams / RabbitMQ)"]
-        state_bus["local state bus (pub/sub topics)"]
-    end
+%% =========================
+%% LAYER 3 — ROBOT COMPUTER
+%% =========================
+subgraph L3["Single Robot Computer"]
+  direction TB
 
-    subgraph L4["Robot Domain Layer"]
-        gen_sm["gen_sm"]
-        biz_sm["biz_sm"]
-        comp_mgmt["comp_mgmt"]
-        bl_orch["bl_orch"]
-        ros2_orch["ros2_orch"]
-        ros2_state_guard["ros2_orch state guard"]
-        observability["observability"]
-        local_db[("local_db")]
-    end
+  subgraph R0["Supervisor"]
+    direction LR
+    Systemd["systemd<br/>start + monitor + restart"]
+  end
 
-    subgraph L5["ROS2 / Bridge / HW Signals"]
-        nav2["nav2"]
-        localization["localization"]
-        sd_comm_serial["sd_comm_serial"]
-    end
+  subgraph R1["Robot Services"]
+    direction LR
+    ExtAgent["External Access Agent<br/>secure tunnel + local hotspot access"]
+    RobotAPI["Robot API<br/>external endpoints + robot state"]
+    CompMgmt["Computer Management<br/>wifi + hotspot"]
+    Obs["Observability<br/>logs + metrics + recordings"]
+  end
 
-    %% State ownership and transitions
-    comp_mgmt -->|"gRPC request_transition(WIFI_NOT_PROVISIONED, network/platform states)"| gen_sm
-    ros2_orch -->|"gRPC request_transition(LOW_BATTERY, ECU critical faults)"| gen_sm
-    bl_orch -->|"gRPC request_transition(task/business events)"| biz_sm
-    gen_sm -->|"publish gen_state_changed"| internal_queue
-    biz_sm -->|"publish biz_state_changed"| internal_queue
-    internal_queue -->|"fanout events"| state_bus
-    state_bus -->|"subscribe"| robot_api
-    state_bus -->|"subscribe"| ext_access_agent
-    state_bus -->|"subscribe"| bl_orch
-    state_bus -->|"subscribe"| ros2_orch
-    gen_sm -.->|"protobuf contracts"| internal_rpc
-    biz_sm -.->|"protobuf contracts"| internal_rpc
-    internal_rpc -.-> rule_rpc
-    internal_queue -.-> rule_queue
+  subgraph R2["Business Layer"]
+    direction LR
+    BLO["Business Orchestrator<br/>mission logic + queues"]
+    BizSM["Business State Machine<br/>domain states"]
+  end
 
-    %% Command arbitration by state (inside ros2_orch)
-    bl_orch -->|"enqueue navigate/execute command"| internal_queue
-    internal_queue -->|"deliver command"| ros2_state_guard
-    state_bus -->|"gen_state_changed"| ros2_state_guard
-    ros2_state_guard -->|"normal states: forward request"| ros2_orch
-    ros2_state_guard -->|"LOW_BATTERY: ignore non-docking requests"| bl_orch
-    ros2_state_guard -->|"LOW_BATTERY: force docking goal"| ros2_orch
-    ros2_orch -->|"send docking/goal actions"| nav2
+  subgraph R3["Platform State"]
+    direction LR
+    GenSM["General State Machine<br/>platform states + priority"]
+    StateBus["State Bus<br/>pubsub state updates"]
+  end
 
-    %% Liveness supervision (process-level only)
-    systemd -->|"watchdog + restart if down"| ext_access_agent
-    systemd -->|"watchdog + restart if down"| robot_api
-    systemd -->|"watchdog + restart if down"| ros2_orch
-    systemd -->|"watchdog + restart if down"| nav2
-    systemd -->|"watchdog + restart if down"| localization
+  subgraph R4["Internal Communication"]
+    direction LR
+    InternalRPC["Internal RPC<br/>gRPC + protobuf"]
+    InternalQueue["Internal Queue<br/>durable commands + events"]
+  end
 
-    %% Robot telemetry uplink
-    comp_mgmt -->|"gRPC platform snapshot"| robot_api
-    ros2_orch -->|"gRPC pose/nav/task snapshot"| robot_api
-    sd_comm_serial -->|"ECU values (battery, faults, robot values)"| ros2_orch
-    robot_api -->|"status events (push)"| ext_access_agent
-    ext_access_agent -->|"mTLS WebSocket tunnel"| sd_server
-    sd_server -->|"persist telemetry"| cloud_db
-    cloud_db --> robot_status
-    sd_server -->|"SSE/WebSocket updates"| external_ui
-    robot_api -->|"SSE (local screen)"| robot_screen
-    sd_server -.->|"periodic full snapshot pull (reconcile)"| ext_access_agent
+  subgraph R5["Local Data"]
+    direction LR
+    LocalDB["Local Database<br/>settings + mission + history"]
+    LocalMaps["Local Maps Store<br/>maps + masks + assets"]
+  end
 
-    %% Order downlink with offline tolerance
-    external_ui -->|"HTTPS create order"| sd_server
-    sd_server -->|"enqueue order(status=QUEUED)"| robot_outbox
-    robot_outbox -->|"deliver when tunnel online"| sd_server
-    sd_server -->|"command_id + idempotency_key"| ext_access_agent
-    ext_access_agent -->|"forward order"| robot_api
-    robot_api -->|"dedupe by command_id + persist"| local_db
-    robot_api -->|"ACK(command_id)"| ext_access_agent
-    ext_access_agent -->|"ACK(command_id)"| sd_server
-    sd_server -->|"mark delivered/executing/completed"| robot_outbox
+  subgraph R6["ROS2 Runtime"]
+    direction LR
+    Ros2Guard["ROS2 State Guard<br/>enforce safety priority"]
+    Ros2Orch["ROS2 Orchestrator<br/>actions + lifecycle"]
+    MapServer["Map Server"]
+    Nav2["Nav2 Stack"]
+    Localization["Localization<br/>AMCL / SLAM"]
+  end
 
-    %% Cross-cutting logs
-    systemd --> observability
-    robot_api --> observability
-    ext_access_agent --> observability
-    ros2_orch --> observability
-    observability --> local_db
+  subgraph R7["Bridge and Hardware"]
+    direction LR
+    SdComm["sd robot comm serial<br/>ECU signals"]
+    Sllidar["sllidar driver"]
+    Firmware["Firmware"]
+    HW["Robot Hardware"]
+  end
+end
+
+%% =========================
+%% EXTERNAL ACCESS PATHS
+%% =========================
+RobotScreen -->|"local HTTP"| RobotAPI
+ExternalUI -->|"HTTPS"| SDServer
+
+%% Hotspot or local mode
+ExternalUI -->|"local WS when near robot"| ExtAgent
+ExtAgent -->|"local proxy"| RobotAPI
+
+%% Cloud remote mode
+ExtAgent <-->|"secure tunnel WS"| SDServer
+
+%% =========================
+%% CLOUD FLOWS
+%% =========================
+SDServer -->|"persist status + outbox"| CloudDB
+SDServer -->|"push updates WS or SSE"| ExternalUI
+
+%% Map backup flow
+ExtAgent -->|"upload maps"| CloudMaps
+SDServer -->|"index map metadata"| CloudDB
+
+%% =========================
+%% SUPERVISION
+%% =========================
+Systemd -->|"supervise"| ExtAgent
+Systemd -->|"supervise"| RobotAPI
+Systemd -->|"supervise"| CompMgmt
+Systemd -->|"supervise"| Obs
+Systemd -->|"supervise"| Ros2Orch
+Systemd -->|"supervise"| Nav2
+Systemd -->|"supervise"| Localization
+Systemd -->|"supervise"| SdComm
+Systemd -->|"supervise"| Sllidar
+
+%% =========================
+%% INTERNAL COMMUNICATION RULES
+%% =========================
+%% Sync calls
+RobotAPI -->|"RPC"| InternalRPC
+BLO -->|"RPC"| InternalRPC
+CompMgmt -->|"RPC"| InternalRPC
+Ros2Orch -->|"RPC"| InternalRPC
+
+%% Durable commands/events
+BLO -->|"enqueue commands"| InternalQueue
+RobotAPI -->|"status events"| InternalQueue
+
+%% =========================
+%% STATE MODEL
+%% =========================
+%% State transitions are requests, not forced by systemd
+CompMgmt -->|"request transition"| InternalRPC
+InternalRPC --> GenSM
+
+BLO -->|"request transition"| InternalRPC
+InternalRPC --> BizSM
+
+%% Critical state source
+SdComm -->|"battery + faults"| Ros2Orch
+Ros2Orch -->|"request LOW BATTERY"| InternalRPC
+InternalRPC --> GenSM
+
+%% State publication
+GenSM -->|"publish"| StateBus
+BizSM -->|"publish"| StateBus
+
+StateBus -->|"subscribe"| RobotAPI
+StateBus -->|"subscribe"| BLO
+StateBus -->|"subscribe"| ExtAgent
+StateBus -->|"subscribe"| Ros2Guard
+
+%% =========================
+%% COMMAND PATH TO ROS2 WITH PRIORITY
+%% =========================
+InternalQueue -->|"deliver commands"| Ros2Guard
+Ros2Guard -->|"normal states forward"| Ros2Orch
+Ros2Guard -->|"critical states override"| Ros2Orch
+Ros2Guard -->|"block unsafe commands"| BLO
+
+Ros2Orch -->|"actions and services"| Nav2
+Ros2Orch -->|"load switch map"| MapServer
+Ros2Orch -->|"reset pose"| Localization
+
+LocalMaps -->|"provide map files"| MapServer
+RobotAPI <-->|"read write"| LocalDB
+RobotAPI <-->|"read write"| LocalMaps
+BLO <-->|"persist queue and progress"| LocalDB
+
+%% =========================
+%% TELEMETRY
+%% =========================
+RobotAPI -->|"robot state stream"| ExtAgent
+ExtAgent -->|"uplink events"| SDServer
+
+Obs -->|"write logs"| LocalDB
+Obs -->|"write artifacts"| LocalMaps
+
+%% =========================
+%% HARDWARE LINKS
+%% =========================
+Sllidar -->|"laser scan"| Localization
+Firmware <--> SdComm
+Firmware <--> HW
+Sllidar <--> HW
 ```
