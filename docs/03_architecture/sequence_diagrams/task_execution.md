@@ -17,14 +17,14 @@ sequenceDiagram
     loop While queue length >= 1
       blom->>bssm: Set state to "Starting Task"
       bssm-->>blom: State set
-      blom->>rapi: State update (SSE)
+      blom->>rapi: Business state update (SSE)
       loop While task locations length >= 1
         blom->>rosom: Decide best next location
         rosom->>gsm: Check current state (eg: battery status)
         alt Case robot is not suitable for task
           rosom-->>blom: Robot not suitable for task (eg: not enough battery)
           blom->>bssm: Set state to "Robot not suitable for task"
-          blom->>rapi: State change (SSE)
+          blom->>rapi: Business state update (SSE)
           blom->>blom: Decide next step according to robot state (eg: dock)
         else Robot OK for executing task
           rosom->>rnav: Send navigate_to_pose action request
@@ -41,7 +41,7 @@ sequenceDiagram
           blom->>blom: Decide next step according to navigation status (eg: remove location from queue, add to queue again, etc)
           blom->>bssm: Update business state
           bssm-->>blom: State set
-          blom->>rapi: State update (SSE)
+          blom->>rapi: Business state update (SSE)
         end
       end
     end
