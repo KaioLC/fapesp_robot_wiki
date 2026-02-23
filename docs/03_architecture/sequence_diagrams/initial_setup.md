@@ -14,7 +14,7 @@ sequenceDiagram
     rect transparent
         Note over robot_api,local_db: Initial setup entry (services already up)
         comp_mgmt->>local_db: Read provisioning + network profile
-        local_db-->>comp_mgmt: onboarding_completed=false, wifi_profile=none
+        local_db-->>comp_mgmt: setup_progress={wifi_done:false, first_map_done:false}
         comp_mgmt->>gen_sm: Inform startup context(first_turn_on=true)
         robot_api->>gen_sm: Read current operational state
         gen_sm-->>robot_api: FIRST_TURN_ON
@@ -50,7 +50,8 @@ sequenceDiagram
         comp_mgmt->>ext_access_agent: Report network_mode=INFRA + reachable_endpoint
         comp_mgmt-->>robot_api: Network online + IP + DNS + NTP sync status
 
-        robot_api->>gen_sm: Request transition(ONLINE_UNCLAIMED)
+        robot_api->>local_db: Update setup_progress(wifi_done=true, first_map_done=false)
+        robot_api->>gen_sm: Request transition(INITIAL_SETUP_WIFI_DONE)
         gen_sm-->>robot_api: Transition accepted
         robot_api-->>ext_access_agent: Onboarding completed + cloud route available
         ext_access_agent-->>external_ui: Local onboarding done, switch app route to cloud
@@ -66,7 +67,9 @@ sequenceDiagram
         sd_server->>ext_access_agent: Read robot state + capabilities
         ext_access_agent->>robot_api: Read robot state + capabilities
         robot_api->>gen_sm: Read current operational state
-        gen_sm-->>robot_api: ONLINE_UNCLAIMED
+        gen_sm-->>robot_api: INITIAL_SETUP_WIFI_DONE
+        robot_api->>local_db: Read setup_progress and pending initial tasks
+        local_db-->>robot_api: setup_progress + pending_tasks=[first_mapping, admin_config]
         robot_api-->>ext_access_agent: Return general state + pending setup checklist
         ext_access_agent-->>sd_server: Return robot state + setup checklist
 

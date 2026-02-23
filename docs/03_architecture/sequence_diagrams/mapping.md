@@ -27,7 +27,9 @@ sequenceDiagram
         sd_server->>ext_access_agent: Request AP mapping preparation (reverse tunnel)
         ext_access_agent->>robot_api: Request first-mapping readiness
         robot_api->>gen_sm: Read current operational state
-        gen_sm-->>robot_api: ONLINE_UNCLAIMED
+        gen_sm-->>robot_api: INITIAL_SETUP_WIFI_DONE
+        robot_api->>local_db: Read setup_progress for initial setup gates
+        local_db-->>robot_api: wifi_done=true, first_map_done=false
         robot_api->>local_db: Read mapping defaults + setup constraints
         local_db-->>robot_api: map_profile, safety_limits, naming_rules
         robot_api->>bl_orch: Run mapping prechecks (no teleop)
@@ -113,7 +115,8 @@ sequenceDiagram
         ros2_orch-->>bl_orch: Mapping finalized
         bl_orch-->>robot_api: Final map result(map_id, coverage, quality)
         robot_api->>local_db: Store map metadata + session summary
-        robot_api->>gen_sm: Request transition(FIRST_MAP_COMPLETED_LOCAL)
+        robot_api->>local_db: Update setup_progress(wifi_done=true, first_map_done=true)
+        robot_api->>gen_sm: Request transition(INITIAL_SETUP_MAPPING_DONE)
         gen_sm-->>robot_api: Transition accepted
         robot_api->>comp_mgmt: Switch network mode AP_TO_INFRA
         comp_mgmt->>comp_mgmt: Disable hotspot and reconnect configured Wi-Fi
@@ -125,10 +128,10 @@ sequenceDiagram
             ext_access_agent->>sd_server: Push map metadata and sync request (reverse tunnel)
             sd_server->>cloud_maps: Backup map package
             cloud_maps-->>sd_server: Backup completed
-            sd_server-->>external_ui: Mapping completed and synced
+            sd_server-->>external_ui: Mapping completed and synced, initial setup still in progress
         else infrastructure not restored yet
             robot_api-->>ext_access_agent: Mapping completed + sync deferred
-            ext_access_agent-->>external_ui: Mapping completed locally, cloud sync pending
+            ext_access_agent-->>external_ui: Mapping completed locally, cloud sync pending, initial setup still in progress
         end
     end
 ```
