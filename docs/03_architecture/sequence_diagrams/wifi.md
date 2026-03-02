@@ -1,5 +1,6 @@
 ```mermaid
 sequenceDiagram
+    autonumber
     actor adm as Admin
     participant app as Robot App
     participant server as Socialdroids Server
