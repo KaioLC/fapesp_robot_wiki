@@ -6,7 +6,6 @@ sequenceDiagram
     participant eai as external_ai
     participant sds as sd_server
     participant db as Database
-    participant eaa as external_aa
     participant robot_api as robot_api
     participant blom as bl_om
 
@@ -19,13 +18,11 @@ sequenceDiagram
       %% Request enviada
       user->>eai: Request new order
       eai->>sds: Request new order
-      sds->>eaa: Request new order
-      eaa->>robot_api: Request new order
+      sds->>robot_api: Request new order
       robot_api->>blom: Request new order
       %% Request recebida pelo robo
       blom-->>robot_api: 202 Accepted (Order received)
-      robot_api-->>eaa: Return request received
-      eaa-->>sds: Return request received 
+      robot_api-->>sds: Return request received
       blom->>blom: Add request to queue
       blom-->>robot_api: Request accepted 
     else login does not match
