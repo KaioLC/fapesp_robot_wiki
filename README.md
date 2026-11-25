@@ -1,130 +1,85 @@
-# Robot Platform Docs
+# Wiki Técnica — Top Frame Hospitalar Adaptativo para Robô Autônomo
 
-Este repositório é a **fonte da verdade** da documentação da nossa plataforma robótica.
-Aqui documentamos **como o robô é projetado, integrado, testado, operado e evoluído** com foco em:
-- Arquitetura de software e integração (ROS2 + Gateway + Apps)
-- Interfaces e contratos (ICD)
-- MBSE/SysML (modelagem para alinhar mecânica/eletrônica/software)
-- Testes e regressão
-- Safety mínimo para operação em ambientes com público
-- Releases e baselines (o que exatamente foi entregue em cada robô)
+Esta Wiki consolida a documentação técnica de desenvolvimento, integração experimental e validação funcional da camada de software de alto nível do **Top Frame Hospitalar Adaptativo para Robô Autônomo**.
 
-> **Regra de ouro:** se não está aqui (ou referenciado aqui), não é “oficial”.
+O objetivo da pilha de software documentada neste repositório é estabelecer, integrar e validar a ponte entre os subsistemas eletromecânicos físicos do robô (Base Móvel e Top Frame) e o ecossistema hospitalar, garantindo operação autônoma segura, percepção 3D/LiDAR, navegação em corredores, interface homem-máquina (HMI) e interoperabilidade via padrões **ROS 2 Humble** e **HL7-FHIR / REST** em nível de maturidade **TRL 5 / STRL 5**.
 
 ---
 
-## Como navegar (mapa do repositório)
+## 1. Escopo e Dimensões de Engenharia
 
-- Visão e operação: `docs/00_overview/`
-- Roadmap e fases de software: `docs/01_roadmap/`
-- Requisitos e NFRs: `docs/02_requirements/`
-- Arquitetura (C4 + princípios): `docs/03_architecture/`
-- Interfaces (ICD): `docs/04_interfaces_icd/`
-- MBSE/SysML (modelo + exports): `docs/05_mbse/`
-- Testes e regressão: `docs/06_testing/`
-- Safety mínimo e regras operacionais: `docs/07_safety_minimum/`
-- Operação e suporte: `docs/08_operations/`
-- Releases: `docs/09_releases/`
+A estrutura de software e validação segue as seis dimensões técnicas estabelecidas no Plano de Trabalho:
 
----
-
-## Glossário rápido (para quem está chegando)
-
-### O que é ICD?
-**ICD = Interface Control Document**.
-
-É o documento que define o **contrato entre módulos**. Em robótica, isso evita retrabalho e “gambiarras” porque:
-- UI / App / Web **não falam direto com ROS2** (regra de arquitetura)
-- Tudo passa por contratos claros (API do Gateway, tópicos/ações, eventos, telemetria)
-
-Neste repositório, o ICD vive em `docs/04_interfaces_icd/` e inclui:
-- **Robot Gateway API**: endpoints e payloads (ex.: `start_mission`, `dock`, `get_status`)
-- **ROS2 topics/actions**: tópicos, ações e serviços relevantes
-- **Telemetria e eventos**: formato e nomes de mensagens/eventos do robô
-
-> Mudou interface? Atualize o ICD, versiona e registra no release.
+| Dimensão | Descrição Técnica | Tecnologias e Ferramentas |
+| :--- | :--- | :--- |
+| **Arquitetura de Software** | Definição modular dos pacotes ROS 2 de navegação, percepção, interface homem-máquina (HMI) e ponte hospitalar, com diagramas de componentes, máquinas de estados (SMACC2) e fluxos DDS/gRPC. | ROS 2 Humble, DDS, gRPC / Protobuf, Mermaid |
+| **Desenvolvimento & Percepção** | Implementação em C++ (`rclcpp`) e Python (`rclpy`) dos nós de percepção e abstração de sensores (fusão LiDAR 3D/4D, câmera de profundidade 3D e SLAM visual/laser), controle de missão e interface gráfica. | C++17, Python 3, PCL, OpenCV, TypeScript / NestJS |
+| **Integração Hospitalar (HL7-FHIR)** | Middleware de comunicação externa (`hospital_bridge`) via API REST e padrão de mensagens clínicas/logísticas HL7-FHIR, acompanhado de especificação OpenAPI e *mock-server* para validação de pedidos e entregas. | HL7-FHIR, REST / OpenAPI, Mock Server / Harness |
+| **Integração Contínua (CI/CD)** | Pipelines automatizados de build e verificação, testes unitários e de integração (`pytest`, `jest`), gravação de *rosbags* para regressão e conteinerização para ambientes reprodutíveis. | GitHub Actions / CI, Docker Compose, Colcon |
+| **Telemetria & Observabilidade** | Instrumentação e coleta de métricas de tópicos ROS 2 e recursos computacionais (CPU, memória, latência DDS, throughput e status de missão) com análise de indicadores de desempenho (KPIs). | Prometheus / InfluxDB, Grafana, Python / Pandas |
+| **Validação Experimental** | Ensaios em simulação e em ambiente controlado de laboratório físico para aferição de segurança operacional, tempo de resposta, evasão de obstáculos e confiabilidade logística. | Gazebo / Ignition, RViz2, `pytest-bench` |
 
 ---
 
-### O que são HW-Rev / FW-Rev / SW-Rev / Config-Rev?
-Esse padrão existe para indicar com precisão:
-> “O que exatamente está rodando/instalado no robô X entregue ao cliente Y?”
+## 2. Arquitetura de Software e Equivalência de Módulos
 
-- **HW-Rev (Hardware Revision)**  
-  Revisão do hardware físico: chassis, sensores, computação, cabos, PCBs, conectores.
-  Ex.: `HW-Rev A`, `HW-Rev B` (ou `A.1`, `B.0`).
+No planejamento conceitual da arquitetura, os subsistemas do Top Frame foram divididos em cinco pacotes funcionais (`top_frame_navigation`, `top_frame_perception`, `sensor_bridge`, `top_frame_hmi` e `top_frame_hospital_bridge`). Na implementação de produção, esses pacotes foram desacoplados em módulos especializados para garantir isolamento de falhas e comunicação por contratos estritos (ICD):
 
-- **FW-Rev (Firmware Revision)**  
-  Versão do firmware em placas/controladores embarcados (MCUs, drivers, etc.).
-  Ex.: `FW-Rev 1.3.0`.
-
-- **SW-Rev (Software Revision)**  
-  Versão do software de alto nível (ROS2 packages, gateway, UI, app, web, etc.).
-  Normalmente é uma **tag Git** ou release. Ex.: `SW-Rev R1.0.0`.
-
-- **Config-Rev (Configuration Revision)**  
-  Versão dos **parâmetros e configurações** que alteram comportamento sem mudar código:
-  calibração, mapas, parâmetros do Nav2, limites de velocidade, tópicos habilitados, etc.
-  Ex.: `Config-Rev 2026-01-13-A` ou `CFG-Rev 0.4`.
-
-> Por que isso é crítico? Porque na prática os bugs “mudam de cara” quando muda HW, firmware, parâmetros ou mapa. Com baselines, conseguimos reproduzir e corrigir com rapidez.
+| Módulo Conceitual (Plano de Atividades) | Implementação Real na Stack (`robot_ws` / `fapesp_pkgs` / `api_hl7_fhir`) | Responsabilidade Principal |
+| :--- | :--- | :--- |
+| **`top_frame_navigation`** | `robot_nav`, `ros2_orchestration_module`, `smacc_clients` (`docking_client`, `robot_comm_client`) | Planejamento de rotas, navegação autônoma (Nav2), máquina de estados de missão (SMACC2), controle de docking e comunicação com a ECU da base (`sd-robot-comm-serial`). |
+| **`top_frame_perception`** & **`sensor_bridge`** | `fapesp_pkgs` (`OrbbecSDK_ROS2`, `unilidar_sdk2` / `unitree_lidar_ros2`, `aurora_ros-ros2`), `dynamic_obstacle_detector`, `sd_dock_detector` | Aquisição e publicação de nuvens de pontos 3D (`PointCloud2`), varredura laser (`LaserScan`), odometria inercial (`Imu`) e localização/mapeamento (SLAM) via câmera 3D Orbbec Gemini, LiDAR 4D Unitree L2 e Slamtec Aurora. |
+| **`top_frame_hmi`** | `robot_interface`, `sd_app`, `sd_supervisor`, `speech_service` | Interface gráfica embarcada (status da missão, confirmação de entregas, configuração de rede/mapas), supervisão operacional e síntese de voz neural local (Piper TTS). |
+| **`top_frame_hospital_bridge`** | `robot_control_api` (módulo `fhir`), `business_orchestrator` (`delivery`), `sd_hl7fhir_api`, `sd_hl7fhir_harness` | Gateway e proxy reverso REST/gRPC para integração com o servidor HL7-FHIR, orquestração de filas de entregas hospitalares e *harness*/*mock-server* para validação ponta a ponta. |
 
 ---
 
-### O que é “Baseline”?
-Um **baseline** é um “ponto congelado” que define um estado aprovado do robô (ou do sistema) para:
-- entrega,
-- testes repetíveis,
-- operação,
-- suporte e manutenção.
+## 3. Requisitos de Desempenho e Critérios de Validação (KPIs)
 
-Baselines aparecem nos releases (`docs/09_releases/`) e são referenciados por:
-- HW-Rev / FW-Rev / SW-Rev / Config-Rev
+A validação funcional do sistema em laboratório e ambiente hospitalar simulado é regida pelos seguintes indicadores quantitativos de desempenho (KPIs) e metas de maturidade tecnológica:
 
----
-
-## Fluxo de trabalho (como trabalhamos aqui)
-
-### 1) Mudanças sempre via Pull Request (PR)
-- Nada de “commit direto na main”.
-- Todo PR precisa de **1 revisão** (mínimo).
-
-### 2) Regras específicas para mudanças críticas
-- Se alterar **SysML/MBSE**:
-  - atualizar o modelo em `docs/05_mbse/model/`
-  - incluir exports atualizados em `docs/05_mbse/exports/`
-- Se alterar **interfaces**:
-  - atualizar ICD em `docs/04_interfaces_icd/`
-  - atualizar testes/regressão relacionados em `docs/06_testing/`
-
-### 3) Releases
-- Um release deve gerar:
-  - release notes (o que mudou)
-  - known issues (o que ainda não está resolvido)
-  - baseline (HW/FW/SW/Config)
+| Indicador (KPI) | Meta Estabelecida | Escopo de Aferição |
+| :--- | :---: | :--- |
+| **Taxa de Colisões** | `< 0,3%` | Navegação autônoma em corredores e desvio de obstáculos estáticos e dinâmicos (Gazebo e laboratório físico). |
+| **Latência de Comunicação / DDS** | `< 100 ms` *(meta de tuning em laboratório: `< 80 ms`)* | Tempo de resposta fim a fim nos tópicos críticos de percepção, controle e comutação de estados com ajuste de perfis QoS DDS. |
+| **Disponibilidade Operacional (*Uptime*)** | `≥ 95%` | Operação contínua da pilha de software embarcada sem reinicializações não planejadas ou travamentos de nós críticos. |
+| **Taxa de Sucesso Logístico** | `≥ 97%` | Conclusão bem-sucedida do ciclo completo de missão (recebimento da requisição HL7-FHIR, deslocamento entre waypoints e confirmação de entrega). |
+| **Maturidade Tecnológica e de Software** | **TRL 5 / STRL 5** | Pilha de software versionada, documentada, integrada aos subsistemas eletromecânicos e validada em ambiente relevante. |
 
 ---
 
-## Onde começar (para novos membros)
+## 4. Documentação Técnica do Repositório
 
-1. Leia `docs/00_overview/conops.md` (cenários e como o robô opera)
-2. Leia `docs/03_architecture/architecture_principles.md` (regras da arquitetura)
-3. Consulte `docs/04_interfaces_icd/` (contratos e integrações)
-4. Execute o checklist de regressão `docs/06_testing/regression_checklist.md` (entender o “funciona”)
-5. Veja o release atual em `docs/09_releases/` (baseline ativo)
+### Especificação Geral
+- [Especificação Técnica Detalhada da Plataforma (Base Móvel + Top Frame)](./specification/Technical%20Specification.md)
+
+### Arquitetura e Fluxos de Comunicação (`docs/03_architecture/`)
+- [Arquitetura de Módulos (Camadas de Apresentação, Nuvem e Robô)](./docs/03_architecture/architecture_modules.md)
+- [Arquitetura de Comunicação (Fluxos REST, WebSocket, gRPC, SQL e ROS 2)](./docs/03_architecture/communication_architecture.md)
+- [Modelo Declarativo de Nós e Camadas (`architecture.yaml`)](./docs/03_architecture/architecture.yaml)
+- **Diagramas de Sequência Operacionais:**
+  - [Requisição e Despacho de Tarefa/Pedido (`task_request.md`)](./docs/03_architecture/sequence_diagrams/task_request.md)
+  - [Execução da Fila de Missões no Orquestrador e ROS 2 (`task_execution.md`)](./docs/03_architecture/sequence_diagrams/task_execution.md)
+  - [Fluxo de Primeiro Mapeamento (`first_mapping.md`)](./docs/03_architecture/sequence_diagrams/first_mapping.md)
+  - [Registro Inicial do Robô (`register_robot.md`)](./docs/03_architecture/sequence_diagrams/register_robot.md)
+  - [Provisionamento e Recuperação de Wi-Fi (`wifi.md`)](./docs/03_architecture/sequence_diagrams/wifi.md)
+
+### Operação, Troubleshooting e Runbooks (`docs/08_operations/`)
+- [Índice de Troubleshooting Operacional e de Hardware](./docs/08_operations/troubleshooting.md)
+- [Runbook: Resolução de Incompatibilidade de iGPU Intel Arrow Lake (`8086:7d67`) no Ubuntu 22.04 LTS](./docs/08_operations/runbooks/igpu_arrow_lake_ubuntu2204.md)
 
 ---
 
-## Contribuindo (padrões rápidos)
+## 5. Glossário e Padrões de Baseline
 
-- Preferimos **Markdown** e diagramas em **Mermaid** quando possível.
-- Escreva docs de forma objetiva: o que é, por que existe, como usar, exemplos.
-- Evite duplicação: se algo já existe em outro arquivo, crie link em vez de copiar.
+### ICD (Interface Control Document)
+Define o **contrato estrito entre módulos** da arquitetura:
+- As interfaces de usuário (UI embarcada, aplicativo móvel e sistemas hospitalares externos) **não se comunicam diretamente com o barramento ROS 2**.
+- Toda integração ocorre por contratos versionados: endpoints REST/HL7-FHIR, serviços gRPC/Protobuf (`contracts`) e tópicos/ações ROS 2 gerenciados pelo `robot_control_api`, `business_orchestrator` e `ros2_orchestration_module`.
 
----
-
-## Contatos internos (previsto - a ser definido ;-)... pensando no futuro e crescimento da equipe)
-- Tech Lead Robótica:
-- Tech Lead Plataforma/Gateway:
-- Responsável MBSE/SysML:
-- Responsável Operação/Suporte:
+### Controle de Revisões e Baselines (`HW-Rev` / `FW-Rev` / `SW-Rev` / `Config-Rev`)
+Para garantir reprodutibilidade científica e rastreabilidade nos ensaios de laboratório e campo, cada baseline validado é identificado por quatro dimensões:
+- **HW-Rev (Hardware Revision):** Revisão física do chassi, sensores (LiDAR, câmera 3D), computação embarcada e cabos.
+- **FW-Rev (Firmware Revision):** Versão de firmware embarcado nos microcontroladores (ECU da base, controladores do Top Frame e firmware interno dos sensores).
+- **SW-Rev (Software Revision):** Versão dos pacotes ROS 2, serviços do gateway, orquestrador de negócios e interfaces (identificada por commit/tag Git).
+- **Config-Rev (Configuration Revision):** Conjunto de parâmetros operacionais (perfis de QoS DDS, parâmetros do Nav2, mapas ativos, regras `udev` e modos de operação dos sensores).
