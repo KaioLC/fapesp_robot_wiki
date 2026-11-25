@@ -28,9 +28,9 @@ No planejamento conceitual da arquitetura, os subsistemas do Top Frame foram div
 | Módulo Conceitual (Plano de Atividades) | Implementação Real na Stack (`robot_ws` / `fapesp_pkgs` / `api_hl7_fhir`) | Responsabilidade Principal |
 | :--- | :--- | :--- |
 | **`top_frame_navigation`** | `robot_nav`, `ros2_orchestration_module`, `smacc_clients` (`docking_client`, `robot_comm_client`) | Planejamento de rotas, navegação autônoma (Nav2), máquina de estados de missão (SMACC2), controle de docking e comunicação com a ECU da base (`sd-robot-comm-serial`). |
-| **`top_frame_perception`** & **`sensor_bridge`** | `fapesp_pkgs` (`OrbbecSDK_ROS2`, `unilidar_sdk2` / `unitree_lidar_ros2`, `aurora_ros-ros2`), `dynamic_obstacle_detector`, `sd_dock_detector` | Aquisição e publicação de nuvens de pontos 3D (`PointCloud2`), varredura laser (`LaserScan`), odometria inercial (`Imu`) e localização/mapeamento (SLAM) via câmera 3D Orbbec Gemini, LiDAR 4D Unitree L2 e Slamtec Aurora. |
-| **`top_frame_hmi`** | `robot_interface`, `sd_app`, `sd_supervisor`, `speech_service` | Interface gráfica embarcada (status da missão, confirmação de entregas, configuração de rede/mapas), supervisão operacional e síntese de voz neural local (Piper TTS). |
-| **`top_frame_hospital_bridge`** | `robot_control_api` (módulo `fhir`), `business_orchestrator` (`delivery`), `sd_hl7fhir_api`, `sd_hl7fhir_harness` | Gateway e proxy reverso REST/gRPC para integração com o servidor HL7-FHIR, orquestração de filas de entregas hospitalares e *harness*/*mock-server* para validação ponta a ponta. |
+| **`top_frame_perception`** & **`sensor_bridge`** | OrbbecSDK_ROS2`, `unilidar_sdk2` / `unitree_lidar_ros2`, `aurora_ros-ros2`, `dynamic_obstacle_detector`, `sd_dock_detector` | Aquisição e publicação de nuvens de pontos 3D (`PointCloud2`), varredura laser (`LaserScan`), odometria inercial (`Imu`) e localização/mapeamento (SLAM) via câmera 3D Orbbec Gemini, LiDAR 4D Unitree L2 e Slamtec Aurora. |
+| **`top_frame_hmi`** | `robot_interface`, `sd_app`, `sd_supervisor`, `speech_service` | Interface gráfica embarcada (status da missão, confirmação de entregas, configuração de rede/mapas), supervisão operacional e síntese de voz local. |
+| **`top_frame_hospital_bridge`** | `robot_control_api` (módulo `fhir`), `business_orchestrator` (`delivery`), `sd_hl7fhir_api`, `sd_hl7fhir_harness` | Gateway e proxy reverso REST/gRPC para integração com o servidor HL7-FHIR, orquestração de filas de entregas hospitalares e *harness* para validação ponta a ponta. |
 
 ---
 
@@ -82,4 +82,4 @@ Para garantir reprodutibilidade científica e rastreabilidade nos ensaios de lab
 - **HW-Rev (Hardware Revision):** Revisão física do chassi, sensores (LiDAR, câmera 3D), computação embarcada e cabos.
 - **FW-Rev (Firmware Revision):** Versão de firmware embarcado nos microcontroladores (ECU da base, controladores do Top Frame e firmware interno dos sensores).
 - **SW-Rev (Software Revision):** Versão dos pacotes ROS 2, serviços do gateway, orquestrador de negócios e interfaces (identificada por commit/tag Git).
-- **Config-Rev (Configuration Revision):** Conjunto de parâmetros operacionais (perfis de QoS DDS, parâmetros do Nav2, mapas ativos, regras `udev` e modos de operação dos sensores).
+- **Config-Rev (Configuration Revision):** Conjunto de parâmetros operacionais (perfis de QoS DDS, parâmetros do Nav2, mapas ativos, regras `udev` e modos de operação dos sens:ores).
