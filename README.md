@@ -50,10 +50,16 @@ A validação funcional do sistema em laboratório e ambiente hospitalar simulad
 
 ## 4. Documentação Técnica do Repositório
 
+### Plano de Atividades FAPESP (TT-2)
+- [Rastreabilidade: Meses 1–7 × páginas da wiki × relatórios técnicos](./docs/10_fapesp/plano_de_atividades.md)
+
 ### Especificação Geral
 - [Especificação Técnica Detalhada da Plataforma (Base Móvel + Top Frame)](./specification/Technical%20Specification.md)
 
 ### Arquitetura e Fluxos de Comunicação (`docs/03_architecture/`)
+- [Implantação: Contêineres, Portas e Perfis de Aplicação](./docs/03_architecture/deployment.md)
+- [Interfaces de Operação: HMI Embarcada e Supervisório Web](./docs/03_architecture/hmi_and_supervisor.md)
+- [Sensores de Percepção e Drivers ROS 2](./docs/03_architecture/sensors_drivers.md)
 - [Arquitetura de Módulos (Camadas de Apresentação, Nuvem e Robô)](./docs/03_architecture/architecture_modules.md)
 - [Arquitetura de Comunicação (Fluxos REST, WebSocket, gRPC, SQL e ROS 2)](./docs/03_architecture/communication_architecture.md)
 - [Modelo Declarativo de Nós e Camadas (`architecture.yaml`)](./docs/03_architecture/architecture.yaml)
@@ -64,7 +70,22 @@ A validação funcional do sistema em laboratório e ambiente hospitalar simulad
   - [Registro Inicial do Robô (`register_robot.md`)](./docs/03_architecture/sequence_diagrams/register_robot.md)
   - [Provisionamento e Recuperação de Wi-Fi (`wifi.md`)](./docs/03_architecture/sequence_diagrams/wifi.md)
 
+### Interfaces e Contratos — ICD (`docs/04_interfaces_icd/`)
+- [API HL7-FHIR (`hospital_bridge`) e Harness de Validação](./docs/04_interfaces_icd/hospital_bridge_fhir_api.md)
+- [Tópicos, Serviços e Perfis de QoS ROS 2](./docs/04_interfaces_icd/ros2_topics_services.md)
+- [Telemetria, Eventos e Observabilidade](./docs/04_interfaces_icd/telemetry_events.md)
+
+### Testes e Validação (`docs/06_testing/`)
+- [Estratégia de Testes e Regressão](./docs/06_testing/test_strategy.md)
+- [Bancada de Latência DDS e Tuning de QoS](./docs/06_testing/latency_bench.md)
+- [KPIs Logísticos e Ensaios de Aceitação](./docs/06_testing/kpis_field_acceptance.md)
+
+### Segurança (`docs/07_safety_minimum/`)
+- [Hardening de Segurança e Análise Estática (SAST)](./docs/07_safety_minimum/security_hardening.md)
+
 ### Operação, Troubleshooting e Runbooks (`docs/08_operations/`)
+- [Instalação e Build do `robot_ws`](./docs/08_operations/install.md)
+- [Correções de Bugs Críticos (Estabilização)](./docs/08_operations/critical_fixes.md)
 - [Índice de Troubleshooting Operacional e de Hardware](./docs/08_operations/troubleshooting.md)
 - [Runbook: Resolução de Incompatibilidade de iGPU Intel Arrow Lake (`8086:7d67`) no Ubuntu 22.04 LTS](./docs/08_operations/runbooks/igpu_arrow_lake_ubuntu2204.md)
 
