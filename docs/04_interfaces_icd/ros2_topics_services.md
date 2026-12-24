@@ -28,7 +28,7 @@ Drivers dos sensores de percepção: ver [Sensores e drivers](../03_architecture
 
 ## Tópicos consumidos pelo supervisório (`robot_supervisor`)
 
-Configuração em `src/config/rosConfig.js` ([`KaioLC/robot_supervisor`](https://github.com/KaioLC/robot_supervisor)), via `rosbridge_server` na porta `9090`:
+Configuração em `src/config/rosConfig.js` (`KaioLC/robot_supervisor`, acesso restrito), via `rosbridge_server` na porta `9090`:
 
 | Tópico | Tipo | Dir. | Taxa (ms) | Uso |
 | :--- | :--- | :---: | :---: | :--- |
@@ -57,8 +57,8 @@ Configuração declarada no nó de orquestração (`ros2_orchestration_module/sr
 
 | Classe de tópico | QoS atual | Recomendação | Evidência (Mês 5) |
 | :--- | :--- | :--- | :--- |
-| LiDAR e câmera JPEG (live view) | `SensorDataQoS` (best effort) | Manter | Média ≤ 1,25 ms, perda 0 % |
-| Comandos e estado (`cmd_vel`, status, `/initialpose`) | `QoS(10)` reliable | Manter reliable | ≈ 1 ms sem perda; entrega garantida é requisito de segurança |
+| LiDAR e câmera JPEG (live view) | `SensorDataQoS` (best effort) | Manter | Média ≤ 1,25 ms, perda ≤ 0,83 % |
+| Comandos e estado (`cmd_vel`, status, `/initialpose`) | `QoS(10)` reliable | Manter reliable | ≈ 1 ms, perda ≤ 0,83 %; entrega garantida é requisito de segurança |
 | Mapa (`/map`) | `QoS(1).reliable().transient_local()` | Manter | O map server publica com *latch*: assinantes tardios recebem o último mapa |
 | Imagem RGB não comprimida | não trafega pelo orquestrador | Não usar best effort; preferir JPEG | Best effort perdeu 16,9–26,2 % dos quadros |
 | Implementação RMW | Fast DDS | Manter | Cyclone DDS reliable teve picos > 100 ms com mensagens de 900 KB |

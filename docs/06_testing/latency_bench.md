@@ -52,13 +52,30 @@ Matriz: Fast DDS e Cyclone DDS × best effort e reliable, 30 s por cenário, sem
 
 **REST** (`top_frame_drivers`, `GET /openapi.json`, 500 requisições): média de 2,84 ms, p95 de 3,33 ms, sem falhas.
 
+### Repetição em um segundo computador
+
+Os 16 cenários foram repetidos com a mesma bancada em outro computador: Intel de 1,60 GHz, 12 núcleos lógicos, 23,4 GB de RAM, governador `powersave`. Como o processador é outro, os valores não são diretamente comparáveis aos anteriores. A tabela traz o pior valor de cada fluxo entre as configurações de DDS e QoS:
+
+| Condição | Fluxo | Pior média (ms) | Pior p95 (ms) | Máx. (ms) | Perda máx. |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Sem carga | LiDAR | 0,92 | 1,10 | 1,34 | 0 % |
+| Sem carga | JPEG 60 KB | 0,99 | 1,22 | 1,95 | 0 % |
+| Sem carga | `cmd_vel` | 2,45 | 7,87 | 10,53 | 0 % |
+| Sem carga | RGB crua | 8,82 | 10,56 | 11,41 | 0 % |
+| Com carga | LiDAR | 0,33 | 0,45 | 0,54 | 0 % |
+| Com carga | JPEG 60 KB | 0,34 | 0,49 | 0,60 | 0 % |
+| Com carga | `cmd_vel` | 0,84 | 2,62 | 3,15 | 0 % |
+| Com carga | RGB crua | 2,92 | 3,26 | 3,96 | 0,44 % |
+
+A meta de 80 ms foi atendida em todos os cenários. As perdas altas em best effort e os picos do Cyclone DDS reliable não se repetiram, o que indica que dependem do computador.
+
 ## Conclusões do tuning
 
 1. A pior média em todos os cenários foi **10,08 ms**, o que atende à meta de **< 80 ms**.
 2. **Manter Fast DDS**: o Cyclone DDS reliable teve picos acima de 100 ms com mensagens grandes, compatíveis com a retransmissão de fragmentos (ciclo heartbeat/ACKNACK).
-3. **Best effort descarta o quadro inteiro** quando falta um fragmento. Imagem crua não deve trafegar assim; a câmera em JPEG, já adotada no supervisório, não teve perdas.
+3. **Best effort descarta o quadro inteiro** quando falta um fragmento. Imagem crua não deve trafegar assim; a câmera em JPEG, já adotada no supervisório, é a opção recomendada.
 4. **Gestão de energia da CPU** importa: com o governador `powersave`, a latência da imagem reliable caiu de 10,1 para 1,5 ms quando os núcleos estavam ocupados. Avaliar o governador `performance` no computador embarcado.
 
 ## Limitações
 
-Sensores emulados num computador de desenvolvimento. A medida não inclui a latência interna dos sensores e dos drivers. Os valores incluem a sobrecarga do `rclpy`, por isso são um limite superior em relação aos nós C++. A confirmação com LiDAR e RealSense físicos fica para a continuidade dos ensaios de campo.
+Sensores emulados em computadores de desenvolvimento. A medida não inclui a latência interna dos sensores e dos drivers. Os valores incluem a sobrecarga do `rclpy`, por isso são um limite superior em relação aos nós C++. A confirmação com LiDAR e RealSense físicos fica para a continuidade dos ensaios de campo.

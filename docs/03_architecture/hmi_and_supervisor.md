@@ -10,7 +10,7 @@ Há duas interfaces com públicos diferentes:
 | :--- | :--- | :--- |
 | Público | Profissionais de saúde, na tela touch do robô | Engenharia e operação, a distância |
 | Comunicação | Contratos Protobuf via `robot_control_api` (Socket.IO/gRPC) | `rosbridge_server` (WebSocket, porta 9090) |
-| Código | `robot_ws/modules/robot_interface` | [`KaioLC/robot_supervisor`](https://github.com/KaioLC/robot_supervisor) |
+| Código | `robot_ws/modules/robot_interface` | `KaioLC/robot_supervisor` (acesso restrito) |
 
 ## HMI embarcada (`robot_interface`)
 

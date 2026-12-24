@@ -15,8 +15,8 @@ A estrutura de software e validação segue as seis dimensões técnicas estabel
 | **Arquitetura de Software** | Definição modular dos pacotes ROS 2 de navegação, percepção, interface homem-máquina (HMI) e ponte hospitalar, com diagramas de componentes, máquinas de estados (SMACC2) e fluxos DDS/gRPC. | ROS 2 Humble, DDS, gRPC / Protobuf, Mermaid |
 | **Desenvolvimento & Percepção** | Implementação em C++ (`rclcpp`) e Python (`rclpy`) dos nós de percepção e abstração de sensores (fusão LiDAR 3D/4D, câmera de profundidade 3D e SLAM visual/laser), controle de missão e interface gráfica. | C++17, Python 3, PCL, OpenCV, TypeScript / NestJS |
 | **Integração Hospitalar (HL7-FHIR)** | Middleware de comunicação externa (`hospital_bridge`) via API REST e padrão de mensagens clínicas/logísticas HL7-FHIR, acompanhado de especificação OpenAPI e *mock-server* para validação de pedidos e entregas. | HL7-FHIR, REST / OpenAPI, Mock Server / Harness |
-| **Integração Contínua (CI/CD)** | Pipelines automatizados de build e verificação, testes unitários e de integração (`pytest`, `jest`), gravação de *rosbags* para regressão e conteinerização para ambientes reprodutíveis. | GitHub Actions / CI, Docker Compose, Colcon |
-| **Telemetria & Observabilidade** | Instrumentação e coleta de métricas de tópicos ROS 2 e recursos computacionais (CPU, memória, latência DDS, throughput e status de missão) com análise de indicadores de desempenho (KPIs). | Prometheus / InfluxDB, Grafana, Python / Pandas |
+| **Integração Contínua (CI/CD)** | Esteira local de build e verificação via `Makefile`, testes unitários e de integração (`pytest`, `jest`, `vitest`), gravação de *rosbags* para regressão e conteinerização para ambientes reprodutíveis. | Makefile, Docker Compose, Colcon |
+| **Telemetria & Observabilidade** | Instrumentação e coleta de métricas de tópicos ROS 2 e recursos computacionais (CPU, memória, latência DDS, throughput e status de missão) com análise de indicadores de desempenho (KPIs). | PostgreSQL (`observability_service`), Python / Pandas, painel web |
 | **Validação Experimental** | Ensaios em simulação e em ambiente controlado de laboratório físico para aferição de segurança operacional, tempo de resposta, evasão de obstáculos e confiabilidade logística. | Gazebo / Ignition, RViz2, `pytest-bench` |
 
 ---
@@ -28,7 +28,7 @@ No planejamento conceitual da arquitetura, os subsistemas do Top Frame foram div
 | Módulo Conceitual (Plano de Atividades) | Implementação Real na Stack (`robot_ws` / `fapesp_pkgs` / `api_hl7_fhir`) | Responsabilidade Principal |
 | :--- | :--- | :--- |
 | **`top_frame_navigation`** | `robot_nav`, `ros2_orchestration_module`, `smacc_clients` (`docking_client`, `robot_comm_client`) | Planejamento de rotas, navegação autônoma (Nav2), máquina de estados de missão (SMACC2), controle de docking e comunicação com a ECU da base (`sd-robot-comm-serial`). |
-| **`top_frame_perception`** & **`sensor_bridge`** | OrbbecSDK_ROS2`, `unilidar_sdk2` / `unitree_lidar_ros2`, `aurora_ros-ros2`, `dynamic_obstacle_detector`, `sd_dock_detector` | Aquisição e publicação de nuvens de pontos 3D (`PointCloud2`), varredura laser (`LaserScan`), odometria inercial (`Imu`) e localização/mapeamento (SLAM) via câmera 3D Orbbec Gemini, LiDAR 4D Unitree L2 e Slamtec Aurora. |
+| **`top_frame_perception`** & **`sensor_bridge`** | `OrbbecSDK_ROS2`, `unilidar_sdk2` / `unitree_lidar_ros2`, `aurora_ros-ros2`, `dynamic_obstacle_detector`, `sd_dock_detector` | Aquisição e publicação de nuvens de pontos 3D (`PointCloud2`), varredura laser (`LaserScan`), odometria inercial (`Imu`) e localização/mapeamento (SLAM) via câmera 3D Orbbec Gemini, LiDAR 4D Unitree L2 e Slamtec Aurora. |
 | **`top_frame_hmi`** | `robot_interface`, `sd_app`, `sd_supervisor`, `speech_service` | Interface gráfica embarcada (status da missão, confirmação de entregas, configuração de rede/mapas), supervisão operacional e síntese de voz local. |
 | **`top_frame_hospital_bridge`** | `robot_control_api` (módulo `fhir`), `business_orchestrator` (`delivery`), `sd_hl7fhir_api`, `sd_hl7fhir_harness` | Gateway e proxy reverso REST/gRPC para integração com o servidor HL7-FHIR, orquestração de filas de entregas hospitalares e *harness* para validação ponta a ponta. |
 
@@ -103,4 +103,4 @@ Para garantir reprodutibilidade científica e rastreabilidade nos ensaios de lab
 - **HW-Rev (Hardware Revision):** Revisão física do chassi, sensores (LiDAR, câmera 3D), computação embarcada e cabos.
 - **FW-Rev (Firmware Revision):** Versão de firmware embarcado nos microcontroladores (ECU da base, controladores do Top Frame e firmware interno dos sensores).
 - **SW-Rev (Software Revision):** Versão dos pacotes ROS 2, serviços do gateway, orquestrador de negócios e interfaces (identificada por commit/tag Git).
-- **Config-Rev (Configuration Revision):** Conjunto de parâmetros operacionais (perfis de QoS DDS, parâmetros do Nav2, mapas ativos, regras `udev` e modos de operação dos sens:ores).
+- **Config-Rev (Configuration Revision):** Conjunto de parâmetros operacionais (perfis de QoS DDS, parâmetros do Nav2, mapas ativos, regras `udev` e modos de operação dos sensores).

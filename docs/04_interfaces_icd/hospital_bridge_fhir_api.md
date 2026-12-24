@@ -1,7 +1,7 @@
 # API HL7-FHIR (`hospital_bridge`) e Harness de Validação
 
 > Entrega do **Mês 4** (Sprints S7–S8) — relatório `COMP_M04_01_API`.
-> Repositórios: [`fhir_mock_api`](https://github.com/KaioLC/fhir_mock_api), [`harness_fhir`](https://github.com/KaioLC/harness_fhir), orquestrados em [`harness_mock_api_hosp`](https://github.com/KaioLC/harness_mock_api_hosp).
+> Repositórios (acesso restrito): `KaioLC/fhir_mock_api`, `KaioLC/harness_fhir`, orquestrados em `KaioLC/harness_mock_api_hosp`.
 
 A integração do robô com o hospital segue o padrão **HL7 FHIR** (recursos `Task`, `Device` e `Location`). Para validar o fluxo sem um sistema hospitalar real (HIS/ERP), foram construídos:
 
